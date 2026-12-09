@@ -228,6 +228,35 @@ describe 'soundwave' do
         it { expect(config_ini).to include("kev_url = https://mirror.example.com/kev%%20feed.json\n") }
       end
 
+      context 'with msrc off, the default' do
+        it { is_expected.not_to contain_file('/var/lib/soundwave/msrc') }
+        it { expect(config_ini).to include("msrc = off\n") }
+      end
+
+      context 'with msrc downloaded' do
+        let(:params) { required.merge('msrc' => 'download') }
+
+        it { is_expected.to compile.with_all_deps }
+        it { is_expected.to contain_file('/var/lib/soundwave/msrc').with(ensure: 'directory', mode: '0770') }
+
+        it 'tells the Python where to fetch from and keep the months' do
+          expect(config_ini).to include("msrc = download\nmsrc_dir = /var/lib/soundwave/msrc\nmsrc_months = 12\n")
+          expect(config_ini).to include("msrc_url = https://api.msrc.microsoft.com/cvrf/v3.0\n")
+        end
+      end
+
+      context 'with msrc in the threat intel directory while threat intel is off' do
+        let(:params) { required.merge('msrc' => 'download', 'msrc_dir' => '/var/lib/soundwave/threat-intel') }
+
+        it { is_expected.to contain_file('/var/lib/soundwave/threat-intel').with(ensure: 'directory') }
+      end
+
+      context 'with msrc sharing the threat intel directory' do
+        let(:params) { required.merge('threat_intel' => 'download', 'msrc' => 'download', 'msrc_dir' => '/var/lib/soundwave/threat-intel') }
+
+        it { is_expected.to compile.with_all_deps }
+      end
+
       context 'with % in an export path and the nessus url' do
         let(:params) do
           required.merge('nessus_cassette' => true, 'nessus_url' => 'https://nessus.example.com/%7Esvc',

@@ -32,7 +32,7 @@ VR's schema has no field for either, so by default the PE console looks the same
 
 ## Package remediation
 
-VR carries a list of packages per finding, and PE marks a finding patchable on a node when one of them is among the node's available updates from `pe_patch`. Greenbone has no structured field for that, but its package checks print one block per vulnerable package:
+VR carries a list of packages per finding, and PE marks a finding patchable on a node when every one of them is among the node's available updates from `pe_patch`. Greenbone has no structured field for that, but its package checks print one block per vulnerable package:
 
 ```text
 Vulnerable package:   curl
@@ -42,7 +42,14 @@ Fixed version:      >=curl-7.68.0-1ubuntu2.25+esm3
 
 The package name comes from the `Vulnerable package` line and nowhere else, so it's the bare name PE expects (`curl`, `libcurl3-gnutls`). Version checks on files and web applications have no package line and send an empty list, because their fixed version isn't something a node can install.
 
-Windows findings have no package names, so their Microsoft KBs go in the list instead, as bare numbers (`5131077`). VR cuts the same number out of each `pe_patch` update title, such as `2026-12 Security Update (KB5134635)`. It needs every KB a finding names to be offered, and Windows Update offers only the newest cumulative update, so a finding whose KB has since been superseded doesn't show as patchable.
+Windows findings have no package names, so their Microsoft KBs go in the list instead, as bare numbers (`5131077`). VR cuts the same number out of each `pe_patch` update title, such as `2026-12 Security Update (KB5134635)`.
+
+A scanner names every KB that fixes a CVE, and any one of them is enough, but VR wants all of them offered. Windows Update also offers only the newest cumulative update. So with `msrc` off a Windows finding rarely shows as patchable. With `msrc` on, Soundwave reads Microsoft's security update data and sends one KB per finding:
+
+- Hotpatch KBs are dropped when a normal update also fixes the CVE, since a node takes one track or the other
+- What's left is followed forward through the updates that supersede it for the host's product (`Windows Server 2025`), and the newest by build is sent. On the lab in December 2026, a finding for November's KB5131080 is sent as December's KB5134635, the update the node is offered
+
+Microsoft's supersedence data has gaps. A KB it records nothing as superseding is sent as scanned, and so is a KB older than `msrc_months`. `download` keeps the newest `msrc_months` (12) of monthly documents in `msrc_dir`, about 20 MB each, and fetches a month again when Microsoft revises it. `directory` reads monthly documents copied in from `https://api.msrc.microsoft.com/cvrf/v3.0/cvrf/<YYYY-Mon>`, saved as `<YYYY-Mon>.json`.
 
 Ubuntu publishes some fixes only to Ubuntu Pro archives (versions with `~esm1`, `+esm1`, or `+fips1`). Those packages are still sent, so PE marks the finding patchable on a node with Pro attached and not on one without. The finding's solution text in PE says it's Pro-only.
 

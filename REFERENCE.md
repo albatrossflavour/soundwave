@@ -99,6 +99,10 @@ The following parameters are available in the `soundwave` class:
 * [`threat_intel_in_vr`](#-soundwave--threat_intel_in_vr)
 * [`kev_url`](#-soundwave--kev_url)
 * [`epss_url`](#-soundwave--epss_url)
+* [`msrc`](#-soundwave--msrc)
+* [`msrc_dir`](#-soundwave--msrc_dir)
+* [`msrc_months`](#-soundwave--msrc_months)
+* [`msrc_url`](#-soundwave--msrc_url)
 * [`findings_api_host`](#-soundwave--findings_api_host)
 * [`findings_api_port`](#-soundwave--findings_api_port)
 * [`correlate`](#-soundwave--correlate)
@@ -570,6 +574,47 @@ Data type: `Stdlib::HTTPUrl`
 Where `download` fetches the EPSS scores from.
 
 Default value: `'https://epss.empiricalsecurity.com/epss_scores-current.csv.gz'`
+
+##### <a name="-soundwave--msrc"></a>`msrc`
+
+Data type: `Enum['off', 'download', 'directory']`
+
+Pick the one Microsoft KB that PE should match each Windows finding on,
+from Microsoft's security update data (MSRC CVRF). PE marks a finding
+patchable only when every KB it names is offered to the node, and a
+scanner names every KB that fixes a CVE. Hotpatch KBs are dropped when a
+normal update also fixes it, and the rest are followed forward to the
+newest update that supersedes them for the host's product. `download`
+keeps the newest msrc_months of monthly documents in msrc_dir and fetches a
+month again when Microsoft revises it. `directory` reads the monthly JSON
+documents copied into msrc_dir. `off`, the default, sends the KBs as scanned.
+
+Default value: `'off'`
+
+##### <a name="-soundwave--msrc_dir"></a>`msrc_dir`
+
+Data type: `Stdlib::Absolutepath`
+
+Where the monthly MSRC documents live.
+
+Default value: `'/var/lib/soundwave/msrc'`
+
+##### <a name="-soundwave--msrc_months"></a>`msrc_months`
+
+Data type: `Integer[1]`
+
+How many months of MSRC documents `download` keeps. A KB older than this
+isn't followed forward. Each month is about 20 MB.
+
+Default value: `12`
+
+##### <a name="-soundwave--msrc_url"></a>`msrc_url`
+
+Data type: `Stdlib::HTTPUrl`
+
+The MSRC CVRF API that `download` reads its index and months from.
+
+Default value: `'https://api.msrc.microsoft.com/cvrf/v3.0'`
 
 ##### <a name="-soundwave--findings_api_host"></a>`findings_api_host`
 

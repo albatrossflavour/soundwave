@@ -28,6 +28,10 @@ String[1] $threat_intel_dir,
 Boolean $threat_intel_in_vr,
 String[1] $kev_url,
 String[1] $epss_url,
+String[1] $msrc,
+String[1] $msrc_dir,
+Integer[1] $msrc_months,
+String[1] $msrc_url,
 Optional[String[1]] $findings_api_host,
 Stdlib::Port $findings_api_port,
 Optional[String[1]] $nessus_url,
@@ -59,6 +63,10 @@ threat_intel_dir = <%= $threat_intel_dir %>
 threat_intel_in_vr = <%= bool2num($threat_intel_in_vr) %>
 kev_url = <%= regsubst($kev_url, '%', '%%', 'G') %>
 epss_url = <%= regsubst($epss_url, '%', '%%', 'G') %>
+msrc = <%= $msrc %>
+msrc_dir = <%= $msrc_dir %>
+msrc_months = <%= $msrc_months %>
+msrc_url = <%= regsubst($msrc_url, '%', '%%', 'G') %>
 findings_api_host = <%= $findings_api_host %>
 findings_api_port = <%= $findings_api_port %>
 [PE]

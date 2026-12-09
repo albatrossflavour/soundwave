@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from lib import findings as F  # noqa: E402
 from lib import threat_intel  # noqa: E402
+from lib import msrc  # noqa: E402
 from lib.config_helper import load_pe_token, load_transformer_parameters  # noqa: E402
 from lib.findings_api_client import push as push_findings  # noqa: E402
 from lib.metrics import RunMetrics  # noqa: E402
@@ -320,6 +321,19 @@ def apply_threat_intel(defaults, documents, metrics):
         logger.exception("threat intel: not applied")
 
 
+def load_msrc(defaults):
+    """msrc.load after msrc.refresh. A failure is logged and Windows findings send their KBs as scanned."""
+    try:
+        msrc.refresh(defaults)
+        index = msrc.load(defaults)
+        if index:
+            logger.info(f"msrc: {len(index['released'])} KB(s) loaded, {len(index['hotpatch'])} of them hotpatches")
+        return index
+    except Exception:
+        logger.exception("msrc: not applied")
+        return None
+
+
 def _record_cassettes_safely(documents, metrics):
     """record_cassettes, isolated so a malformed cassette can't stop the pushes or registration.
 
@@ -349,7 +363,8 @@ def push_to_vr(pe_params, defaults, documents, metrics):
                     f"record each, {stats['cross_cassette_sets']} spanning cassettes, {stats['capped_sets']} "
                     f"left alone for exceeding {F.COMPOSE_MAX_FINDINGS} findings or {F.COMPOSE_MAX_CVES} CVEs")
     data, scan_date = F.to_vr(hosts, checks, findings, int(defaults.get("min_confidence", 70)),
-                              threat_note=bool(int(defaults.get("threat_intel_in_vr", 0))))
+                              threat_note=bool(int(defaults.get("threat_intel_in_vr", 0))),
+                              kb_index=load_msrc(defaults))
 
     metrics.findings = sum(len(h["vulnerabilities"]) for h in data)
     metrics.hosts_pushed = len(data)

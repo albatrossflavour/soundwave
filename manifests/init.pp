@@ -173,6 +173,23 @@
 #   mirror if there is one.
 # @param epss_url
 #   Where `download` fetches the EPSS scores from.
+# @param msrc
+#   Pick the one Microsoft KB that PE should match each Windows finding on,
+#   from Microsoft's security update data (MSRC CVRF). PE marks a finding
+#   patchable only when every KB it names is offered to the node, and a
+#   scanner names every KB that fixes a CVE. Hotpatch KBs are dropped when a
+#   normal update also fixes it, and the rest are followed forward to the
+#   newest update that supersedes them for the host's product. `download`
+#   keeps the newest msrc_months of monthly documents in msrc_dir and fetches a
+#   month again when Microsoft revises it. `directory` reads the monthly JSON
+#   documents copied into msrc_dir. `off`, the default, sends the KBs as scanned.
+# @param msrc_dir
+#   Where the monthly MSRC documents live.
+# @param msrc_months
+#   How many months of MSRC documents `download` keeps. A KB older than this
+#   isn't followed forward. Each month is about 20 MB.
+# @param msrc_url
+#   The MSRC CVRF API that `download` reads its index and months from.
 # @param findings_api_host
 #   Host running a findings API, for the author's own consumer, whose API isn't
 #   published. Unset disables the push, which is the default. Set, Soundwave
@@ -285,6 +302,10 @@ class soundwave (
   Boolean $threat_intel_in_vr         = false,
   Stdlib::HTTPUrl $kev_url            = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json',
   Stdlib::HTTPUrl $epss_url           = 'https://epss.empiricalsecurity.com/epss_scores-current.csv.gz',
+  Enum['off', 'download', 'directory'] $msrc = 'off',
+  Stdlib::Absolutepath $msrc_dir            = '/var/lib/soundwave/msrc',
+  Integer[1] $msrc_months             = 12,
+  Stdlib::HTTPUrl $msrc_url           = 'https://api.msrc.microsoft.com/cvrf/v3.0',
   Optional[Stdlib::Host] $findings_api_host          = undef,
   Stdlib::Port $findings_api_port     = 10051,
   Optional[Stdlib::Absolutepath] $post_body_filepath = undef,
@@ -429,6 +450,16 @@ class soundwave (
     }
   }
 
+  $_threat_intel_dirs = $threat_intel ? { 'off' => [], default => [$threat_intel_dir] }
+  if $msrc != 'off' and !($msrc_dir in (['/var/lib/soundwave', $cassette_dir] + $_threat_intel_dirs + $_export_dirs)) {
+    file { $msrc_dir:
+      ensure => directory,
+      owner  => 'root',
+      group  => $cassette_group,
+      mode   => '0770',
+    }
+  }
+
   if $run_in_venv {
     python::pyvenv { 'soundwave-env':
       ensure     => present,
@@ -556,6 +587,10 @@ class soundwave (
         'threat_intel_in_vr'      => $threat_intel_in_vr,
         'kev_url'                 => $kev_url,
         'epss_url'                => $epss_url,
+        'msrc'                    => $msrc,
+        'msrc_dir'                => $msrc_dir,
+        'msrc_months'             => $msrc_months,
+        'msrc_url'                => $msrc_url,
         'findings_api_host'       => $findings_api_host,
         'findings_api_port'       => $findings_api_port,
         'nessus_url'              => $nessus_url,

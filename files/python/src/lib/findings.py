@@ -15,6 +15,8 @@ import os
 import tempfile
 from datetime import datetime, timezone
 
+from lib import msrc
+
 logger = logging.getLogger("transformer")
 
 SCHEMA = "puppet-findings/1"
@@ -749,7 +751,7 @@ def merge(documents):
     return hosts, checks, findings
 
 
-def to_vr(hosts, checks, findings, min_confidence=70, threat_note=False):
+def to_vr(hosts, checks, findings, min_confidence=70, threat_note=False, kb_index=None):
     """The merged set as PE Vulnerability Remediation wants it.
 
     Returns (host records, scan date epoch). A host that was scanned and has no
@@ -766,6 +768,9 @@ def to_vr(hosts, checks, findings, min_confidence=70, threat_note=False):
     threat_note puts KEV and EPSS at the front of the summary, because VR has
     no field for either and the summary is the first prose the console shows.
     It changes what the console reads, so it is off unless asked for (R1).
+
+    kb_index, from msrc.load, cuts a Windows finding's KBs to the one update
+    the host should be offered (R2). Without it the KBs go as scanned.
 
     A finding whose confidence is null or absent is not filtered. The scale is
     Greenbone's QoD and not every scanner has one: Nessus offers only booleans
@@ -822,7 +827,7 @@ def to_vr(hosts, checks, findings, min_confidence=70, threat_note=False):
             # VR matches a Windows fix by the bare KB number it cuts from each pe_patch update title.
             "packages": list(dict.fromkeys(
                 [p.get("name", "") for p in finding.get("packages") or [] if p.get("name")]
-                + [kb for kb in finding.get("kbs") or [] if kb])),
+                + msrc.pick(kb_index, finding.get("kbs"), hosts.get(certname, {}).get("os_release", "")))),
             "cves": check.get("cves", []),
         })
     if below:

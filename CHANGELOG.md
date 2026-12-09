@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `msrc` sends each Windows finding to VR with the one KB the node should be offered, from Microsoft's security update data, so PE can mark it patchable. A scanner names every KB that fixes a CVE and VR wants all of them offered, and Windows Update offers only the newest cumulative update. Hotpatch KBs are dropped when a normal update also fixes the CVE, and the rest are followed forward to the newest update that supersedes them for the host's product. `download` keeps the newest `msrc_months` of Microsoft's monthly documents in `msrc_dir`, and `directory` reads ones copied in. `off` is the default (R2)
+- The package remediation doc said PE wants one of a finding's packages among the node's updates. It wants every one of them
+
 ## 0.4.1
 
 - Each finding's Microsoft KBs now go to VR in its package list. VR reads each of the node's `pe_patch` updates as the bare KB number in its title, and marks a finding patchable when every package it names is among them. Windows findings carry no package names, so before this none ever showed as patchable. A package named twice in one finding is now sent once
