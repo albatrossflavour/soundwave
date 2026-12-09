@@ -5,4 +5,9 @@
 #
 # See https://github.com/puppetlabs/pdk-templates/blob/main/config_defaults.yml
 # for the default values.
---- {}
+---
+# The roadmap is for people working on the module, and bytecode is build litter, so both stay out of the Forge package.
+.pdkignore:
+  paths:
+    - /.roadmap/
+    - __pycache__/

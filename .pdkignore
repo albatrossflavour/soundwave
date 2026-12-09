@@ -49,4 +49,5 @@ bolt-debug.log
 /.vscode/
 /.sync.yml
 /.devcontainer/
+/.roadmap/
 __pycache__/
