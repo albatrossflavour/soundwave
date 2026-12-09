@@ -25,8 +25,12 @@ _MONTH_RE = re.compile(r"^\d{4}-[A-Z][a-z]{2}$")
 _KB_RE = re.compile(r"^(?:KB)?(\d{6,8})$", re.I)
 
 
+# Without it MSRC answers in XML.
+JSON = {"Accept": "application/json"}
+
+
 def _get_json(url, timeout):
-    request = urllib.request.Request(url, headers={"Accept": "application/json"})
+    request = urllib.request.Request(url, headers=JSON)
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.load(response)
 
@@ -69,7 +73,7 @@ def refresh(defaults):
         if os.path.exists(path) and state.get(month) == revised:
             continue
         try:
-            fetch(f"{base}/cvrf/{month}", path, timeout)
+            fetch(f"{base}/cvrf/{month}", path, timeout, JSON)
             state[month] = revised
             logger.info(f"msrc: {month} downloaded (revised {revised})")
         except Exception as err:

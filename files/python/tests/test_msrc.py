@@ -94,7 +94,8 @@ def test_an_unreadable_month_is_left_out(tmp_path):
 def _refresh(tmp_path, monkeypatch, updates, months=2, fail=()):
     fetched = []
 
-    def fake_fetch(url, path, timeout=120):
+    def fake_fetch(url, path, timeout=120, headers=None):
+        assert headers == {"Accept": "application/json"}
         month = url.rsplit("/", 1)[1]
         if month in fail:
             raise OSError("boom")

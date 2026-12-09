@@ -32,12 +32,12 @@ EPSS_URL = "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
 MODES = ("off", "download", "directory")
 
 
-def fetch(url, path, timeout=120):
+def fetch(url, path, timeout=120, headers=None):
     """Download url to path, replacing it only once the whole file has arrived."""
     directory = os.path.dirname(path)
     handle, partial = tempfile.mkstemp(dir=directory, prefix=".partial-")
     try:
-        with os.fdopen(handle, "wb") as out, urllib.request.urlopen(url, timeout=timeout) as response:
+        with os.fdopen(handle, "wb") as out, urllib.request.urlopen(urllib.request.Request(url, headers=headers or {}), timeout=timeout) as response:
             while True:
                 chunk = response.read(1 << 16)
                 if not chunk:
