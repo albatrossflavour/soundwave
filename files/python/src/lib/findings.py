@@ -819,7 +819,10 @@ def to_vr(hosts, checks, findings, min_confidence=70, threat_note=False):
             "severity": check.get("severity", "none"),
             "cvss_score": check.get("cvss_score", 0.0),
             "cvss_version": check.get("cvss_version", ""),
-            "packages": [p.get("name", "") for p in finding.get("packages") or [] if p.get("name")],
+            # VR matches a Windows fix by the bare KB number it cuts from each pe_patch update title.
+            "packages": list(dict.fromkeys(
+                [p.get("name", "") for p in finding.get("packages") or [] if p.get("name")]
+                + [kb for kb in finding.get("kbs") or [] if kb])),
             "cves": check.get("cves", []),
         })
     if below:

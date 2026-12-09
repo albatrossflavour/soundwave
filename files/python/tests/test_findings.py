@@ -541,6 +541,14 @@ def test_to_vr_carries_package_names_and_cves():
     assert vulnerability["cvss_score"] == 7.5
 
 
+def test_to_vr_sends_kbs_as_packages_once_each():
+    hosts = {"node.lab": _host()}
+    checks = {"greenbone:1": _check()}
+    findings = [_finding(packages=[{"name": "curl"}, {"name": "curl"}], kbs=["5101003", ""])]
+    data, _ = F.to_vr(hosts, checks, findings)
+    assert data[0]["vulnerabilities"][0]["packages"] == ["curl", "5101003"]
+
+
 def test_to_vr_says_a_fix_needs_a_subscription():
     hosts = {"node.lab": _host()}
     checks = {"greenbone:1": _check(solution="Please install the updated package(s).")}

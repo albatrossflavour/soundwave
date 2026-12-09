@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- Each finding's Microsoft KBs now go to VR in its package list. VR reads each of the node's `pe_patch` updates as the bare KB number in its title, and marks a finding patchable when every package it names is among them. Windows findings carry no package names, so before this none ever showed as patchable. A package named twice in one finding is now sent once
+- The vuls cassette writes KBs as bare numbers (`5131077`), as the Nessus and Rapid7 cassettes already did. With the `KB` prefix they wouldn't have matched in VR, and a vuls finding and a Nessus finding for the same KB weren't folded together. What the console shows still reads `KB5131077`
+
 ## 0.4.0
 
 - `soundwave::rbac_user`, declared on the PE primary, makes a `Soundwave` role that can register a transformer and push to VR and nothing else, and a `soundwave` user holding only that role. It checks the user's password each run and resets it if it has drifted

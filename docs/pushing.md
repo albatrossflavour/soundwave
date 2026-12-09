@@ -42,6 +42,8 @@ Fixed version:      >=curl-7.68.0-1ubuntu2.25+esm3
 
 The package name comes from the `Vulnerable package` line and nowhere else, so it's the bare name PE expects (`curl`, `libcurl3-gnutls`). Version checks on files and web applications have no package line and send an empty list, because their fixed version isn't something a node can install.
 
+Windows findings have no package names, so their Microsoft KBs go in the list instead, as bare numbers (`5131077`). VR cuts the same number out of each `pe_patch` update title, such as `2026-12 Security Update (KB5134635)`. It needs every KB a finding names to be offered, and Windows Update offers only the newest cumulative update, so a finding whose KB has since been superseded doesn't show as patchable.
+
 Ubuntu publishes some fixes only to Ubuntu Pro archives (versions with `~esm1`, `+esm1`, or `+fips1`). Those packages are still sent, so PE marks the finding patchable on a node with Pro attached and not on one without. The finding's solution text in PE says it's Pro-only.
 
 Greenbone names every distro advisory `Ubuntu: Security Advisory (USN-7917-1)`. The openvas cassette renames it `fonttools: Ubuntu USN-7917-1`, from the advisory's package list, so PE's list says which package it affects.

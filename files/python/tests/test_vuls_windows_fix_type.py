@@ -53,3 +53,12 @@ def test_a_cve_with_a_kb_stays_a_patch_even_on_an_opt_in_id(tmp_path):
     check, _finding = _build(tmp_path, "CVE-2013-3900", ["5000001"])
 
     assert check["fix_type"] == "vendor-fix"
+
+
+def test_kbs_are_written_bare_and_shown_with_the_prefix(tmp_path):
+    check, finding = _build(tmp_path, "CVE-2026-0001", ["KB5131077", "kb5135386"])
+
+    assert finding["kbs"] == ["5131077", "5135386"]
+    assert finding["check_id"] == "vuls:KB5131077"
+    assert "KB5131077, KB5135386" in check["solution"]
+    assert "KB5131077, KB5135386" in finding["evidence"]

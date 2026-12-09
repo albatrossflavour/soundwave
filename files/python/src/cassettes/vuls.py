@@ -554,20 +554,22 @@ def parse_windows(path, drops):
 
     per_check = {}
     for cve_id, entry in (result.get("scannedCves") or {}).items():
-        kbs = [str(k) for k in (entry.get("windowsKBFixedIns") or []) if k]
+        # Bare numbers, as the other cassettes write them and as VR cuts them from pe_patch titles.
+        kbs = [str(k).strip().upper().removeprefix("KB") for k in (entry.get("windowsKBFixedIns") or []) if k]
+        labels = [f"KB{k}" for k in kbs]
         score, cvss_version, vector, content = best_content(entry.get("cveContents") or {})
         confidence = max((c.get("score") or 0 for c in entry.get("confidences") or []), default=0)
         products = sorted({a.get("name", "") for a in entry.get("affectedPackages") or []} - {""})
         product = products[0] if products else result.get("release", "Windows")
 
-        check_id = f"vuls:{kbs[0]}" if kbs else f"vuls:{cve_id}"
+        check_id = f"vuls:{labels[0]}" if kbs else f"vuls:{cve_id}"
         bucket = per_check.setdefault(check_id, {
             "cves": set(), "packages": {}, "sources": set(), "confidence": 0, "methods": set(),
             "score": 0.0, "cvss_version": "", "cvss_vector": "", "vendor_severity": "",
             "description": "", "references": set(), "kev": False, "kbs": kbs,
             "product": product, "fixable": bool(kbs), "opt_in": not kbs and opt_in_setting(cve_id),
-            "name": f"{kbs[0]}: {product}" if kbs else f"{cve_id}: {product}",
-            "solution": windows_solution(cve_id, kbs, product),
+            "name": f"{labels[0]}: {product}" if kbs else f"{cve_id}: {product}",
+            "solution": windows_solution(cve_id, labels, product),
         })
         bucket["cves"].add(cve_id)
         bucket["confidence"] = max(bucket["confidence"], confidence)
@@ -772,7 +774,7 @@ def build(results_path, config_path, windows_path):
             packages = sorted(bucket["packages"].values(), key=lambda p: p["name"])
             kbs = bucket.get("kbs") or []
             if kbs:
-                evidence = f"{bucket.get('product', 'Windows')} is missing {', '.join(kbs)}."
+                evidence = f"{bucket.get('product', 'Windows')} is missing {', '.join(f'KB{k}' for k in kbs)}."
             elif bucket.get("fixable", True):
                 evidence = "\n".join(
                     f"{p['name']} {p['installed'] or '(not installed)'} is older than {p['fixed']}"
