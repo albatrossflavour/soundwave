@@ -817,6 +817,9 @@ def to_vr(hosts, checks, findings, min_confidence=70, threat_note=False, kb_inde
         if not check.get("cvss_version"):
             unscored += 1
             continue
+        kbs = msrc.pick(kb_index, finding.get("kbs"), hosts.get(certname, {}).get("os_release", ""))
+        if kb_index and kbs:
+            check = _retitled(check, kbs)
         record["vulnerabilities"].append({
             "name": check.get("name", ""),
             "summary": _summary(check, threat_note),
@@ -827,7 +830,7 @@ def to_vr(hosts, checks, findings, min_confidence=70, threat_note=False, kb_inde
             # VR matches a Windows fix by the bare KB number it cuts from each pe_patch update title.
             "packages": list(dict.fromkeys(
                 [p.get("name", "") for p in finding.get("packages") or [] if p.get("name")]
-                + msrc.pick(kb_index, finding.get("kbs"), hosts.get(certname, {}).get("os_release", "")))),
+                + kbs)),
             "cves": check.get("cves", []),
         })
     if below:
@@ -898,6 +901,13 @@ def _summary(check, threat_note):
             note += f", {check['epss_percentile'] * 100:.1f}th percentile"
         notes.append(note + ".")
     return " ".join(notes + [summary])
+
+
+def _retitled(check, kbs):
+    """The check named for the KB msrc picked, so the console doesn't lead with one it dropped."""
+    product = check.get("name", "").split(": ", 1)[-1]
+    labels = ", ".join(f"KB{kb}" for kb in kbs)
+    return {**check, "name": f"KB{kbs[0]}: {product}", "solution": f"Apply {labels} to {product}."}
 
 
 def _solution(check, finding):

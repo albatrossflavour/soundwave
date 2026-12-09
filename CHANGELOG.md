@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - `msrc` sends each Windows finding to VR with the one KB the node should be offered, from Microsoft's security update data, so PE can mark it patchable. A scanner names every KB that fixes a CVE and VR wants all of them offered, and Windows Update offers only the newest cumulative update. Hotpatch KBs are dropped when a normal update also fixes the CVE, and the rest are followed forward to the newest update that supersedes them for the host's product. `download` keeps the newest `msrc_months` of Microsoft's monthly documents in `msrc_dir`, and `directory` reads ones copied in. `off` is the default (R2)
+- With `msrc` on, a Windows finding's name and solution in the console name the KB it was sent with. Before this they named every scanned KB, hotpatch included, so the console told people to apply updates msrc had dropped (R2)
 - The package remediation doc said PE wants one of a finding's packages among the node's updates. It wants every one of them
 
 ## 0.4.1

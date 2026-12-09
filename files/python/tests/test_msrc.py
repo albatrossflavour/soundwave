@@ -156,7 +156,20 @@ def test_to_vr_sends_the_picked_kb_for_the_hosts_product(tmp_path):
     findings = [{"certname": "win.lab", "check_id": "vuls:KB5131080", "confidence": 100,
                  "packages": [], "kbs": ["5131080"]}]
     data, _ = F.to_vr(hosts, checks, findings, kb_index=_index(tmp_path))
-    assert data[0]["vulnerabilities"][0]["packages"] == ["5134635"]
+    vuln = data[0]["vulnerabilities"][0]
+    assert vuln["packages"] == ["5134635"]
+    assert vuln["name"] == "KB5134635: Windows Server 2025"
+    assert vuln["solution"].endswith("Apply KB5134635 to Windows Server 2025.")
+
+
+def test_to_vr_keeps_the_scanned_title_without_msrc():
+    hosts = {"win.lab": {**F.EMPTY_HOST, "status": "scanned", "os_release": "Windows Server 2025"}}
+    checks = {"vuls:KB5131080": {"name": "KB5131080: Windows Server 2025", "cvss_version": "3.1", "cves": [],
+                                 "solution": "Apply KB5131080 to Windows Server 2025."}}
+    findings = [{"certname": "win.lab", "check_id": "vuls:KB5131080", "confidence": 100,
+                 "packages": [], "kbs": ["5131080"]}]
+    data, _ = F.to_vr(hosts, checks, findings)
+    assert data[0]["vulnerabilities"][0]["name"] == "KB5131080: Windows Server 2025"
 
 
 def test_load_msrc_is_none_when_off():
