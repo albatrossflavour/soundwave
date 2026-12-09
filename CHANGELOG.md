@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- With `msrc` on, a .NET Framework finding is sent as the newest .NET update for its product line on the host's OS. Microsoft records no supersedence between .NET updates, so before this a .NET finding went as scanned and never matched the update the node was offered. It relies on .NET updates staying cumulative, as they are today (R2)
+- msrc follows supersedence on the scanned KB's own product lines for the host's OS. It followed only the OS's own product name, which .NET updates aren't filed under (R2)
+
 ## 0.5.0
 
 - `msrc` sends each Windows finding to VR with the one KB the node should be offered, from Microsoft's security update data, so PE can mark it patchable. A scanner names every KB that fixes a CVE and VR wants all of them offered, and Windows Update offers only the newest cumulative update. Hotpatch KBs are dropped when a normal update also fixes the CVE, and the rest are followed forward to the newest update that supersedes them for the host's product. `download` keeps the newest `msrc_months` of Microsoft's monthly documents in `msrc_dir`, and `directory` reads ones copied in. `off` is the default (R2)

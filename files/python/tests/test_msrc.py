@@ -10,7 +10,7 @@ import soundwave as SW  # noqa: E402
 from lib import findings as F  # noqa: E402
 from lib import msrc as M  # noqa: E402
 
-WS2025, WS2025_CORE, WS2022 = "1", "2", "3"
+WS2025, WS2025_CORE, WS2022, NET2025, NET2022 = "1", "2", "3", "4", "5"
 
 
 def _fix(kb, build, supersedes="", subtype="Security Update", products=(WS2025, WS2025_CORE)):
@@ -25,6 +25,8 @@ def _cvrf(issued, *remediations):
             {"ProductID": WS2025, "Value": "Windows Server 2025"},
             {"ProductID": WS2025_CORE, "Value": "Windows Server 2025 (Server Core installation)"},
             {"ProductID": WS2022, "Value": "Windows Server 2022"},
+            {"ProductID": NET2025, "Value": "Microsoft .NET Framework 3.5 AND 4.8.1 on Windows Server 2025"},
+            {"ProductID": NET2022, "Value": "Microsoft .NET Framework 3.5 AND 4.8.1 on Windows Server 2022"},
         ]},
         "Vulnerability": [{"CVE": "CVE-2026-0001", "Remediations": list(remediations)}],
     }
@@ -35,12 +37,15 @@ NOV = _cvrf("2026-11-11",
             _fix("5131080", "10.0.26100.33822", "5126646"),
             _fix("5131077", "10.0.26100.33822", "5126646", subtype=M.HOTPATCH),
             _fix("5135386", "10.0.26100.33812"),
-            _fix("5130001", "10.0.20348.4000", "5120000", products=(WS2022,)))
+            _fix("5130001", "10.0.20348.4000", "5120000", products=(WS2022,)),
+            _fix("5101003", "2.0.50727.9182 & 4.8.9340.0", products=(NET2025,)))
 DEC = _cvrf("2026-12-09",
             _fix("5134635", "10.0.26100.34029", "5131080"),
             _fix("5134633", "10.0.26100.34029", "5131077", subtype=M.HOTPATCH),
             _fix("5141821", "10.0.26100.33991", "5131080"),
-            _fix("5139999", "10.0.20348.4100", "5130001", products=(WS2022,)))
+            _fix("5139999", "10.0.20348.4100", "5130001", products=(WS2022,)),
+            _fix("5137282", "2.0.50727.9192 AND 4.8.9366.0", products=(NET2025,)),
+            _fix("5137999", "4.8.9999.0", products=(NET2022,)))
 
 
 def _index(tmp_path):
@@ -66,6 +71,15 @@ def test_the_walk_stays_on_the_hosts_product(tmp_path):
     index = _index(tmp_path)
     assert M.pick(index, ["5130001"], "Windows Server 2022") == ["5139999"]
     assert M.pick(index, ["5131080"], "Windows Server 2022") == ["5131080"]
+
+
+def test_a_dotnet_kb_goes_to_the_newest_update_on_its_product_line(tmp_path):
+    # MSRC records no supersedence between .NET updates, and the other OS's line must not win.
+    assert M.pick(_index(tmp_path), ["5101003"], "Windows Server 2025") == ["5137282"]
+
+
+def test_the_dotnet_rule_leaves_a_host_with_no_product_alone(tmp_path):
+    assert M.pick(_index(tmp_path), ["5101003"], "") == ["5101003"]
 
 
 def test_a_kb_microsoft_does_not_know_is_sent_as_scanned(tmp_path):

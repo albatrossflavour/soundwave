@@ -21,6 +21,7 @@ MSRC_URL = "https://api.msrc.microsoft.com/cvrf/v3.0"
 MODES = ("off", "download", "directory")
 STATE_FILE = ".revisions.json"
 HOTPATCH = "Security Hotpatch Update"
+DOTNET = "Microsoft .NET Framework"
 _MONTH_RE = re.compile(r"^\d{4}-[A-Z][a-z]{2}$")
 _KB_RE = re.compile(r"^(?:KB)?(\d{6,8})$", re.I)
 
@@ -95,12 +96,12 @@ def load(defaults):
     """The KB index from every month in msrc_dir, or None when the mode is off or nothing loaded.
 
     {"released": {kb: ISO date it first appeared}, "build": {kb: (10, 0, 26100, 34029)}, "hotpatch": {kb},
-     "next": {kb: {(product, kb that supersedes it)}}}
+     "next": {kb: {(product, kb that supersedes it)}}, "products": {kb: {product}}, "by_product": {product: {kb}}}
     """
     if defaults.get("msrc", "off") == "off":
         return None
     directory = defaults.get("msrc_dir", "")
-    released, builds, hotpatch, nxt = {}, {}, set(), {}
+    released, builds, hotpatch, nxt, kb_products = {}, {}, set(), {}, {}
     loaded = 0
     for name in sorted(os.listdir(directory) if os.path.isdir(directory) else []):
         if not name.endswith(".json") or name.startswith("."):
@@ -127,6 +128,8 @@ def load(defaults):
                     builds[kb] = build
                 if remediation.get("SubType") == HOTPATCH:
                     hotpatch.add(kb)
+                kb_products.setdefault(kb, set()).update(
+                    products.get(i, i) for i in remediation.get("ProductID") or [])
                 for old in re.split(r"[,;\s]+", remediation.get("Supercedence") or ""):
                     old = _bare(old)
                     if not old or old == kb:
@@ -136,12 +139,17 @@ def load(defaults):
     if not loaded:
         logger.error(f"msrc: no CVRF documents in {directory}, so Windows findings send their KBs as scanned")
         return None
-    return {"released": released, "build": builds, "hotpatch": hotpatch, "next": nxt}
+    by_product = {}
+    for kb, names in kb_products.items():
+        for name in names:
+            by_product.setdefault(name, set()).add(kb)
+    return {"released": released, "build": builds, "hotpatch": hotpatch, "next": nxt,
+            "products": kb_products, "by_product": by_product}
 
 
 def _for_product(product, name):
-    # MSRC splits each release into a full and a Server Core product with the same KBs.
-    return name == product or name.startswith(product + " (")
+    # MSRC splits each release into a full and a Server Core product, and names .NET "<framework> on <OS>".
+    return bool(product) and (name == product or name.startswith(product + " (") or f" on {product}" in name)
 
 
 def _build(text):
@@ -157,17 +165,29 @@ def _newest(index, kbs):
 
 
 def _walk(index, kb, product, limit=60):
-    """The newest normal update that supersedes kb for the product, or kb when nothing does."""
+    """The newest normal update that supersedes kb on its own product lines for this OS, or kb when nothing does."""
+    lines = {name for name in index["products"].get(kb, ()) if _for_product(product, name)}
+    # A KB MSRC names only as superseded has no products of its own, so the host's product stands in.
+    on_line = (lambda name: name in lines) if lines else (lambda name: _for_product(product, name))
     seen, current = {kb}, kb
     for _ in range(limit):
         after = {k for name, k in index["next"].get(current, ())
-                 if not product or _for_product(product, name)}
+                 if not product or on_line(name)}
         after = {k for k in after if k not in index["hotpatch"] and k not in seen}
         if not after:
-            return current
+            break
         current = _newest(index, after)
         seen.add(current)
-    return current
+    return _cumulative(index, current, lines)
+
+
+def _cumulative(index, kb, lines):
+    """For .NET Framework, the newest update on the same product line, since each one includes the ones before."""
+    # shortcut: MSRC records no supersedence between .NET updates, so this trusts Microsoft to keep them cumulative.
+    dotnet = [name for name in lines if name.startswith(DOTNET)]
+    candidates = {k for name in dotnet for k in index["by_product"].get(name, ()) if k not in index["hotpatch"]}
+    # FixedBuild lists several framework versions here, so release date orders them.
+    return max(candidates | {kb}, key=lambda k: (index["released"].get(k, ""), int(k))) if candidates else kb
 
 
 def pick(index, kbs, product=""):
