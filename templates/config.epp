@@ -40,6 +40,7 @@ Optional[Sensitive[String[1]]] $nessus_secret_key,
 Array[String[1]] $nessus_scans,
 Optional[String[1]] $nessus_ca_cert,
 String[1] $nessus_export_dir,
+Optional[String[1]] $ratchet_url,
 Optional[String[1]] $rapid7_url,
 Optional[String[1]] $rapid7_username,
 Optional[Sensitive[String[1]]] $rapid7_password,
@@ -107,6 +108,8 @@ ca_cert = <%= regsubst("${nessus_ca_cert}", '%', '%%', 'G') %>
 export_dir = <%= regsubst("${nessus_export_dir}", '%', '%%', 'G') %>
 timeout = <%= $export_timeout %>
 host_map_file = <%= regsubst("${host_map_file}", '%', '%%', 'G') %>
+[RATCHET]
+url = <%= regsubst("${ratchet_url}", '%', '%%', 'G') %>
 [RAPID7]
 url = <%= regsubst("${rapid7_url}", '%', '%%', 'G') %>
 username = <%= $rapid7_username.then |$u| { regsubst($u, '%', '%%', 'G') } %>

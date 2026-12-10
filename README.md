@@ -60,6 +60,7 @@ The node mints its token from `pe_host`, the PE primary, on port 4433. Set `toke
 |---|---|---|---|
 | `openvas` | Greenbone, from [the openvas module](https://github.com/albatrossflavour/openvas) | Network, TLS, and configuration problems, and Ubuntu and Debian package advisories | `openvas_cassette`, on by default |
 | `vuls` | Vuls, from [the vuls module](https://github.com/albatrossflavour/vuls) | EL package errata and Windows KBs | `vuls_cassette`, off by default |
+| `ratchet` | [Ratchet](https://github.com/albatrossflavour/ratchet)'s Windows answers, over HTTPS | Windows OS and .NET Framework updates a host is behind on, judged by build against Microsoft's update data | `ratchet_cassette` and `ratchet_url`, off by default |
 
 ## What a run does
 

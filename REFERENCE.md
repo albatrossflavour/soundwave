@@ -85,6 +85,8 @@ The following parameters are available in the `soundwave` class:
 * [`nessus_scans`](#-soundwave--nessus_scans)
 * [`nessus_ca_cert`](#-soundwave--nessus_ca_cert)
 * [`nessus_export_dir`](#-soundwave--nessus_export_dir)
+* [`ratchet_cassette`](#-soundwave--ratchet_cassette)
+* [`ratchet_url`](#-soundwave--ratchet_url)
 * [`rapid7_cassette`](#-soundwave--rapid7_cassette)
 * [`rapid7_url`](#-soundwave--rapid7_url)
 * [`rapid7_username`](#-soundwave--rapid7_username)
@@ -439,6 +441,26 @@ Where .nessus files are read from when nessus_url is unset. Every file in
 it is read on every run, so it should hold only the exports to push.
 
 Default value: `'/var/lib/soundwave/exports/nessus'`
+
+##### <a name="-soundwave--ratchet_cassette"></a>`ratchet_cassette`
+
+Data type: `Boolean`
+
+Run the ratchet cassette before each push. It reads Ratchet's Windows
+answers (OS and .NET Framework builds against Microsoft's fixed builds),
+which neither scanner here can see, over HTTPS with this node's Puppet
+certificate. That certname has to be in ratchet::central's serve_clients.
+
+Default value: `false`
+
+##### <a name="-soundwave--ratchet_url"></a>`ratchet_url`
+
+Data type: `Optional[Stdlib::HTTPSUrl]`
+
+Ratchet's serve URL, such as https://ratchet.example.com:10070. Required
+when ratchet_cassette is on.
+
+Default value: `undef`
 
 ##### <a name="-soundwave--rapid7_cassette"></a>`rapid7_cassette`
 

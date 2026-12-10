@@ -12,7 +12,7 @@ from lib import findings as F  # noqa: E402
 
 
 def _host(**over):
-    return {**F.EMPTY_HOST, "status": "scanned", **over}
+    return {**F.EMPTY_HOST, "status": "scanned", "ipaddress": "192.0.2.10", **over}
 
 
 def _doc(name="openvas", hosts=None, checks=None, findings=None, dropped=None,
@@ -193,6 +193,16 @@ def test_merge_prefers_the_later_scan_end():
     hosts, _, _ = F.merge([a, b])
     assert hosts["a.lab"]["scan_end"] == "2026-09-16T00:00:00Z"
     assert hosts["a.lab"]["ipaddress"] == "10.0.0.2"
+
+
+@pytest.mark.parametrize("order", ["ratchet first", "ratchet last"])
+def test_merge_keeps_what_another_cassette_knows_when_the_later_block_leaves_it_empty(order):
+    # R4: the ratchet cassette has no addresses, and VR rejects the whole push over one empty ipaddress.
+    vuls = _doc("vuls", hosts={"a.lab": _host(scan_end="2026-09-15T00:00:00Z", ipaddress="10.0.0.1", os_release="Windows Server 2025")})
+    ratchet = _doc("ratchet", hosts={"a.lab": _host(scan_end="2026-09-16T00:00:00Z", ipaddress="", os_release="")})
+    hosts, _, _ = F.merge([ratchet, vuls] if order == "ratchet first" else [vuls, ratchet])
+    assert (hosts["a.lab"]["scan_end"], hosts["a.lab"]["ipaddress"]) == ("2026-09-16T00:00:00Z", "10.0.0.1")
+    assert hosts["a.lab"]["os_release"] == "Windows Server 2025"
 
 
 @pytest.mark.parametrize("order", ["scanned first", "unreachable first"])
@@ -430,6 +440,16 @@ def test_clock_skew_accepts_an_offset_as_readily_as_a_z():
 
 # to_vr
 
+def test_to_vr_leaves_out_a_host_no_cassette_has_an_address_for(caplog):
+    # VR answers one empty ipaddress with a 400 for the whole push, so the host goes alone.
+    hosts = {"node.lab": _host(), "bare.lab": _host(ipaddress="")}
+    with caplog.at_level("WARNING", logger="transformer"):
+        data, _ = F.to_vr(hosts, {"greenbone:1": _check()}, [_finding(), _finding(certname="bare.lab")])
+    assert [r["hostname"] for r in data] == ["node.lab"]
+    assert "1 host(s) have no address in any cassette" in caplog.text
+    assert "bare.lab" in caplog.text
+
+
 def test_to_vr_applies_the_confidence_floor(caplog):
     hosts = {"node.lab": _host()}
     checks = {"greenbone:1": _check()}
@@ -620,7 +640,7 @@ def test_to_vr_skips_an_unscored_finding():
     substitute: it is a real CVSS score meaning no impact. Microsoft's ADV
     advisories arrive this way, and PE answered the whole push with a 400
     schema-validation-exception until they were held back."""
-    hosts = {"n1": dict(F.EMPTY_HOST, status="scanned")}
+    hosts = {"n1": dict(F.EMPTY_HOST, status="scanned", ipaddress="192.0.2.10")}
     checks = {
         "vuls:ADV190023": {"name": "adv", "cvss_score": 0.0, "cvss_version": "", "severity": "none"},
         "vuls:KB1": {"name": "kb", "cvss_score": 7.8, "cvss_version": "3.1", "severity": "high"},
@@ -637,7 +657,7 @@ def test_to_vr_skips_an_unscored_finding():
 def test_to_vr_reports_an_unknown_check_rather_than_counting_it_unscored():
     """The unknown-check warning has to come first: a missing check has no
     cvss_version either, so guarding on the score would swallow it silently."""
-    hosts = {"n1": dict(F.EMPTY_HOST, status="scanned")}
+    hosts = {"n1": dict(F.EMPTY_HOST, status="scanned", ipaddress="192.0.2.10")}
     findings = [{"certname": "n1", "check_id": "vuls:missing", "confidence": 100}]
     data, _ = F.to_vr(hosts, {}, findings, min_confidence=70)
     assert data[0]["vulnerabilities"] == []
@@ -647,7 +667,7 @@ def test_to_vr_says_a_mitigation_is_not_a_patch():
     """VR's only remediation is a patch job, so a mitigation finding offers a
     button that cannot close it. 45 of the 87 findings VR sees on the lab are
     mitigations and nothing on the board said so."""
-    hosts = {"n1": dict(F.EMPTY_HOST, status="scanned")}
+    hosts = {"n1": dict(F.EMPTY_HOST, status="scanned", ipaddress="192.0.2.10")}
     checks = {"c": {"name": "dhe", "solution": "Disable DHE key exchange.", "fix_type": "mitigation",
                     "cvss_score": 7.5, "cvss_version": "3.1", "severity": "high"}}
     findings = [{"certname": "n1", "check_id": "c", "confidence": 100, "state": ""}]
@@ -663,7 +683,7 @@ def test_to_vr_says_a_mitigation_is_not_a_patch():
 def test_to_vr_says_both_the_fix_type_and_the_host_state():
     """They are different facts: what kind of fix exists, and whether this host
     could take it. A Pro-only vendor fix is both a real patch and unreachable."""
-    hosts = {"n1": dict(F.EMPTY_HOST, status="scanned")}
+    hosts = {"n1": dict(F.EMPTY_HOST, status="scanned", ipaddress="192.0.2.10")}
     checks = {"c": {"name": "x", "solution": "Update the package.", "fix_type": "none-available",
                     "cvss_score": 5.0, "cvss_version": "3.1", "severity": "medium"}}
     findings = [{"certname": "n1", "check_id": "c", "confidence": 100, "state": "pro-only"}]
@@ -676,7 +696,7 @@ def test_to_vr_says_both_the_fix_type_and_the_host_state():
 def test_to_vr_leaves_a_vendor_fix_unannotated():
     """A patch job does close these, so saying anything would be noise on the
     2,842 findings that are ordinary pending updates."""
-    hosts = {"n1": dict(F.EMPTY_HOST, status="scanned")}
+    hosts = {"n1": dict(F.EMPTY_HOST, status="scanned", ipaddress="192.0.2.10")}
     checks = {"c": {"name": "x", "solution": "Update openssl.", "fix_type": "vendor-fix",
                     "cvss_score": 7.5, "cvss_version": "3.1", "severity": "high"}}
     findings = [{"certname": "n1", "check_id": "c", "confidence": 100, "state": "fixable"}]
@@ -777,7 +797,7 @@ def test_confidence_is_the_highest_and_state_the_most_pessimistic():
 
 def test_vr_gets_one_record_per_set_and_says_so_in_the_prose():
     docs = [_pip_parts()]
-    hosts = {"node.lab": dict(F.EMPTY_HOST, status="scanned")}
+    hosts = {"node.lab": dict(F.EMPTY_HOST, status="scanned", ipaddress="192.0.2.10")}
     _, checks, findings = F.merge(docs)
     checks, findings, stats = F.compose_for_vr(docs, checks, findings)
     data, _ = F.to_vr(hosts, checks, findings)

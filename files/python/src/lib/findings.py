@@ -727,6 +727,10 @@ def merge(documents):
     cassette reaching a host is enough to say it was reached, and tying that to
     whichever record happens to carry the later scan end would let a cassette
     that could not reach the host overwrite the one that did.
+
+    A field the later block leaves empty keeps the other block's value (R4).
+    The ratchet cassette knows no addresses, and an empty ipaddress costs VR
+    the whole push.
     """
     hosts = {}
     checks = {}
@@ -739,8 +743,9 @@ def merge(documents):
                 hosts[certname] = incoming
                 continue
             best = max(existing.get("status", ""), incoming.get("status", ""), key=_status_rank)
-            if (incoming.get("scan_end") or "") > (existing.get("scan_end") or ""):
-                hosts[certname] = incoming
+            later, earlier = ((incoming, existing) if (incoming.get("scan_end") or "") > (existing.get("scan_end") or "")
+                              else (existing, incoming))
+            hosts[certname] = {**later, **{k: v for k, v in earlier.items() if v not in ("", None) and later.get(k) in ("", None)}}
             hosts[certname]["status"] = best
         for check_id, check in (document.get("checks") or {}).items():
             if check_id in checks:
@@ -780,8 +785,13 @@ def to_vr(hosts, checks, findings, min_confidence=70, threat_note=False, kb_inde
     the scanner did not say, which is not the same as saying nothing is there.
     """
     by_certname = {}
+    unaddressed = []
     for certname, host in hosts.items():
         if host.get("status") not in ("scanned", "partial"):
+            continue
+        # VR answers one empty ipaddress with a 400 for the whole push.
+        if not host.get("ipaddress"):
+            unaddressed.append(certname)
             continue
         by_certname[certname] = {
             "hostname": certname,
@@ -803,7 +813,8 @@ def to_vr(hosts, checks, findings, min_confidence=70, threat_note=False, kb_inde
         certname = finding.get("certname", "")
         record = by_certname.get(certname)
         if record is None:
-            orphans.add(certname)
+            if certname not in unaddressed:
+                orphans.add(certname)
             continue
         check = checks.get(finding.get("check_id", ""))
         if check is None:
@@ -844,6 +855,9 @@ def to_vr(hosts, checks, findings, min_confidence=70, threat_note=False, kb_inde
     if unscored:
         logger.info(f"{unscored} finding(s) carry no CVSS score, kept in the cassettes and not pushed: "
                     "VR has nowhere to put one and 0.0 would read as no impact")
+    if unaddressed:
+        logger.warning(f"{len(unaddressed)} host(s) have no address in any cassette and are left out of the push, "
+                       f"since VR rejects the whole push over one: {', '.join(sorted(unaddressed)[:10])}")
     if orphans:
         logger.warning(f"{len(orphans)} host(s) had findings but no host block, so they are not in the push")
 

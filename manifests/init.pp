@@ -122,6 +122,14 @@
 # @param nessus_export_dir
 #   Where .nessus files are read from when nessus_url is unset. Every file in
 #   it is read on every run, so it should hold only the exports to push.
+# @param ratchet_cassette
+#   Run the ratchet cassette before each push. It reads Ratchet's Windows
+#   answers (OS and .NET Framework builds against Microsoft's fixed builds),
+#   which neither scanner here can see, over HTTPS with this node's Puppet
+#   certificate. That certname has to be in ratchet::central's serve_clients.
+# @param ratchet_url
+#   Ratchet's serve URL, such as https://ratchet.example.com:10070. Required
+#   when ratchet_cassette is on.
 # @param rapid7_cassette
 #   Run the rapid7 cassette before each push. Experimental: built against
 #   Rapid7's documented XML Export 2.0 format and console API, and not yet run
@@ -284,6 +292,8 @@ class soundwave (
   Array[String[1]] $nessus_scans      = [],
   Optional[Stdlib::Absolutepath] $nessus_ca_cert       = undef,
   Stdlib::Absolutepath $nessus_export_dir   = '/var/lib/soundwave/exports/nessus',
+  Boolean $ratchet_cassette           = false,
+  Optional[Stdlib::HTTPSUrl] $ratchet_url              = undef,
   Boolean $rapid7_cassette            = false,
   Optional[Stdlib::HTTPSUrl] $rapid7_url               = undef,
   Optional[String[1]] $rapid7_username                 = undef,
@@ -338,6 +348,9 @@ class soundwave (
     if $nessus_access_key =~ Undef or $nessus_secret_key =~ Undef or $nessus_scans.empty {
       fail('soundwave: the nessus cassette exports over the API when nessus_url is set, so set nessus_access_key, nessus_secret_key and nessus_scans, or unset nessus_url to read files from nessus_export_dir')
     }
+  }
+  if $ratchet_cassette and $ratchet_url =~ Undef {
+    fail('soundwave: the ratchet cassette reads Ratchet over HTTPS, so set ratchet_url')
   }
   if $rapid7_cassette and $rapid7_url =~ NotUndef {
     if $rapid7_username =~ Undef or $rapid7_password =~ Undef or $rapid7_report =~ Undef {
@@ -514,10 +527,14 @@ class soundwave (
     true    => "ExecStart=-${python_path} ${install_path}/python/src/cassettes/rapid7.py\n",
     default => '',
   }
+  $_ratchet_step = $ratchet_cassette ? {
+    true    => "ExecStart=-${python_path} ${install_path}/python/src/cassettes/ratchet.py\n",
+    default => '',
+  }
   $_service = @("EOT")
     [Service]
     Type=oneshot
-    ${_openvas_step}${_vuls_step}${_nessus_step}${_rapid7_step}ExecStart=${python_path} ${install_path}/python/src/soundwave.py
+    ${_openvas_step}${_vuls_step}${_nessus_step}${_rapid7_step}${_ratchet_step}ExecStart=${python_path} ${install_path}/python/src/soundwave.py
     | EOT
 
   systemd::timer { 'soundwave.timer':
@@ -599,6 +616,7 @@ class soundwave (
         'nessus_scans'            => $nessus_scans,
         'nessus_ca_cert'          => $nessus_ca_cert,
         'nessus_export_dir'       => $nessus_export_dir,
+        'ratchet_url'             => $ratchet_url,
         'rapid7_url'              => $rapid7_url,
         'rapid7_username'         => $rapid7_username,
         'rapid7_password'         => $rapid7_password,

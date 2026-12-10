@@ -43,6 +43,7 @@ describe 'soundwave' do
           expect(unit).not_to include('vuls.py')
           expect(unit).not_to include('nessus.py')
           expect(unit).not_to include('rapid7.py')
+          expect(unit).not_to include('ratchet.py')
           expect(unit).to end_with("ExecStart=#{dir}/python/env/bin/python3 #{dir}/python/src/soundwave.py\n")
         end
 
@@ -137,6 +138,22 @@ describe 'soundwave' do
         let(:params) { required.merge('nessus_cassette' => true, 'nessus_url' => 'https://nessus.example.com:8834') }
 
         it { is_expected.to compile.and_raise_error(%r{set nessus_access_key, nessus_secret_key and nessus_scans}) }
+      end
+
+      context 'with the ratchet cassette' do
+        let(:params) { required.merge('ratchet_cassette' => true, 'ratchet_url' => 'https://ratchet.example.com:10070') }
+
+        it 'runs it before the push, and writes the URL it reads' do
+          expect(unit).to include("ExecStart=-#{dir}/python/env/bin/python3 #{dir}/python/src/cassettes/ratchet.py\n")
+          expect(unit).to end_with("ExecStart=#{dir}/python/env/bin/python3 #{dir}/python/src/soundwave.py\n")
+          expect(config_ini).to include("[RATCHET]\nurl = https://ratchet.example.com:10070\n")
+        end
+      end
+
+      context 'with the ratchet cassette and no URL' do
+        let(:params) { required.merge('ratchet_cassette' => true) }
+
+        it { is_expected.to compile.and_raise_error(%r{set ratchet_url}) }
       end
 
       context 'with the rapid7 cassette generating a report' do

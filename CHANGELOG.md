@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- A `ratchet` cassette reads [Ratchet](https://github.com/albatrossflavour/ratchet)'s Windows answers, which compare each host's OS and .NET Framework builds with Microsoft's fixed builds. It sends one finding per KB a host is behind on, with Ratchet's CVSS score and MSRC severity. It reads only Windows, because the Greenbone community feed has had no Microsoft bulletin tests since January 2026 and Vuls matches only the OS product, so neither sees a .NET update. Linux stays with Vuls and Greenbone. Turned on by `ratchet_cassette` and `ratchet_url`. It reads Ratchet with the node's Puppet certificate, which has to be in `ratchet::central`'s `serve_clients` (R4)
+- The merge keeps a host's address, and any other field, when the cassette with the later scan end left it empty. Before this the newer block replaced the older whole (R4)
+- A host with no address in any cassette is left out of the push with a warning naming it. VR rejects a whole push over one empty `ipaddress` (R4)
+
 ## 0.5.1
 
 - With `msrc` on, a .NET Framework finding is sent as the newest .NET update for its product line on the host's OS. Microsoft records no supersedence between .NET updates, so before this a .NET finding went as scanned and never matched the update the node was offered. It relies on .NET updates staying cumulative, as they are today (R2)
